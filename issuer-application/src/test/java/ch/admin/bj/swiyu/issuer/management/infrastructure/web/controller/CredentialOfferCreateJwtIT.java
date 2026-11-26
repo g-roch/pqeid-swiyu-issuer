@@ -6,8 +6,9 @@ import ch.admin.bj.swiyu.issuer.management.ApplicationIT;
 import com.jayway.jsonpath.JsonPath;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MLDSASigner;
-import com.nimbusds.jose.jwk.MLDSAKey;
+import com.nimbusds.jose.crypto.CompositeSigner;
+import com.nimbusds.jose.jwk.CompositeMLDSAKey;
+import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.Test;
@@ -68,11 +69,11 @@ class CredentialOfferCreateJwtIT {
     void createOfferWithJWTAndInnerJWT() throws Exception {
         // Offer data we want to use in the VC as JWT
         // Build the JWT
-        MLDSAKey mldsaJWK = MLDSAKey.parse(ApplicationIT.privateKey);
+        CompositeMLDSAKey mldsaJWK = (CompositeMLDSAKey) JWK.parse(ApplicationIT.privateKey);
         var claims = JWTClaimsSet.parse(getCredentialOfferData());
 
-        SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_44).keyID("testkey").build(), claims);
-        jwt.sign(new MLDSASigner(mldsaJWK));
+        SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65_ES256).keyID("testkey").build(), claims);
+        jwt.sign(new CompositeSigner(mldsaJWK));
         String payload = jwt.serialize();
         // Adding in the offer data is done in the same way as without data integrity
         String jsonPayload = String.format("""
@@ -108,10 +109,10 @@ class CredentialOfferCreateJwtIT {
                 .build());
         // Offer data we want to use in the VC as JWT
         // Build the data integrity JWT (Inner JWT)
-        MLDSAKey mldsaJWK = MLDSAKey.parse(ApplicationIT.privateKey);
+        CompositeMLDSAKey mldsaJWK = (CompositeMLDSAKey) JWK.parse(ApplicationIT.privateKey);
         var dataClaims = JWTClaimsSet.parse(getCredentialOfferData());
-        SignedJWT integrityJwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_44).keyID("testkey").build(), dataClaims);
-        integrityJwt.sign(new MLDSASigner(mldsaJWK));
+        SignedJWT integrityJwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65_ES256).keyID("testkey").build(), dataClaims);
+        integrityJwt.sign(new CompositeSigner(mldsaJWK));
         String dataIntegrityPayload = integrityJwt.serialize();
 
         var jwtAuthVClaims = JWTClaimsSet.parse("""
@@ -119,8 +120,8 @@ class CredentialOfferCreateJwtIT {
                     "data": "%s"
                 }
                 """.formatted(dataIntegrityPayload));
-        SignedJWT jwtAuthJwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_44).keyID("testkey").build(), jwtAuthVClaims);
-        jwtAuthJwt.sign(new MLDSASigner(mldsaJWK));
+        SignedJWT jwtAuthJwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65_ES256).keyID("testkey").build(), jwtAuthVClaims);
+        jwtAuthJwt.sign(new CompositeSigner(mldsaJWK));
         String jwtAuth = jwtAuthJwt.serialize();
         var response = mvc.perform(patch("%s/%s".formatted(BASE_URL, ID.toString()))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -184,11 +185,11 @@ class CredentialOfferCreateJwtIT {
     }
 
     private ResultActions createOfferMvcResult(String jsonPayload) throws Exception {
-        MLDSAKey mldsaJWK = MLDSAKey.parse(ApplicationIT.privateKey);
+        CompositeMLDSAKey mldsaJWK = (CompositeMLDSAKey) JWK.parse(ApplicationIT.privateKey);
         JWTClaimsSet claims = new JWTClaimsSet.Builder().claim("data", jsonPayload).build();
 
-        SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_44).keyID("testkey").build(), claims);
-        jwt.sign(new MLDSASigner(mldsaJWK));
+        SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65_ES256).keyID("testkey").build(), claims);
+        jwt.sign(new CompositeSigner(mldsaJWK));
         String payload = jwt.serialize();
         return mvc.perform(post(BASE_URL)
                 .contentType(MediaType.APPLICATION_JSON)

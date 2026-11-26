@@ -5,8 +5,9 @@ import ch.admin.bj.swiyu.issuer.domain.credentialoffer.*;
 import ch.admin.bj.swiyu.issuer.domain.openid.credentialrequest.CredentialRequestClass;
 import ch.admin.bj.swiyu.issuer.domain.openid.credentialrequest.holderbinding.AttackPotentialResistance;
 import com.nimbusds.jose.*;
-import com.nimbusds.jose.crypto.MLDSASigner;
-import com.nimbusds.jose.jwk.MLDSAKey;
+import ch.admin.bj.swiyu.issuer.util.TestJwsSigners;
+import com.nimbusds.jose.jwk.AKPJWK;
+import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.jetbrains.annotations.NotNull;
@@ -20,12 +21,12 @@ import java.util.UUID;
 
 public class TestServiceUtils {
 
-    public static String createHolderProof(MLDSAKey holderPrivateKey, String issuerUri, String nonce, String proofTypeString) throws JOSEException {
+    public static String createHolderProof(AKPJWK holderPrivateKey, String issuerUri, String nonce, String proofTypeString) throws JOSEException {
         return createHolderProof(holderPrivateKey, issuerUri, nonce, proofTypeString, Date.from(Instant.now()));
     }
 
     public static String createAttestedHolderProof(
-            MLDSAKey holderPrivateKey,
+            AKPJWK holderPrivateKey,
             String issuerUri,
             String nonce,
             String proofTypeString,
@@ -35,41 +36,41 @@ public class TestServiceUtils {
     }
 
     public static String createAttestedHolderProof(
-            MLDSAKey holderPrivateKey,
+            AKPJWK holderPrivateKey,
             String issuerUri,
             String nonce,
             String proofTypeString,
             AttackPotentialResistance attestationLevel,
             String attestationIssuerDid,
-            MLDSAKey attestationKey) throws JOSEException {
+            AKPJWK attestationKey) throws JOSEException {
         return createHolderProofJWT(holderPrivateKey, issuerUri, nonce, proofTypeString, Date.from(Instant.now()), attestationLevel, attestationIssuerDid, attestationKey);
     }
 
-    public static String createHolderProof(MLDSAKey holderPrivateKey, String issuerUri, String nonce, String proofTypeString, Date issueTime) throws JOSEException {
+    public static String createHolderProof(AKPJWK holderPrivateKey, String issuerUri, String nonce, String proofTypeString, Date issueTime) throws JOSEException {
         return createHolderProofJWT(holderPrivateKey, issuerUri, nonce, proofTypeString, issueTime, null, null, holderPrivateKey);
     }
 
-    public static String createKeyAttestationJwt(MLDSAKey attestationKey, MLDSAKey holderPrivateKey, AttackPotentialResistance attestationLevel, String attestationIssuerDid) throws JOSEException {
+    public static String createKeyAttestationJwt(AKPJWK attestationKey, AKPJWK holderPrivateKey, AttackPotentialResistance attestationLevel, String attestationIssuerDid) throws JOSEException {
 
-        JWSSigner attestationSigner = new MLDSASigner(attestationKey);
-        var attestation = createKeyAttestation(attestationLevel, holderPrivateKey.toPublicJWK(), attestationIssuerDid == null ? "did:test:test-attestation-builder" : attestationIssuerDid);
+        JWSSigner attestationSigner = TestJwsSigners.signer(attestationKey);
+        var attestation = createKeyAttestation(attestationLevel, TestJwsSigners.algorithm(attestationKey), holderPrivateKey.toPublicJWK(), attestationIssuerDid == null ? "did:test:test-attestation-builder" : attestationIssuerDid);
         attestation.sign(attestationSigner);
         return attestation.serialize();
     }
 
     @NotNull
     private static String createHolderProofJWT(
-            MLDSAKey holderPrivateKey,
+            AKPJWK holderPrivateKey,
             String issuerUri,
             String nonce,
             String proofTypeString,
             Date issueTime,
             @Nullable AttackPotentialResistance attestationLevel,
             @Nullable String attestationIssuerDid,
-            MLDSAKey attestationKey) throws JOSEException {
-        JWSSigner signer = new MLDSASigner(holderPrivateKey);
+            AKPJWK attestationKey) throws JOSEException {
+        JWSSigner signer = TestJwsSigners.signer(holderPrivateKey);
 
-        var headerBuilder = new JWSHeader.Builder(JWSAlgorithm.ML_DSA_44)
+        var headerBuilder = new JWSHeader.Builder(TestJwsSigners.algorithm(holderPrivateKey))
                 .type(new JOSEObjectType(proofTypeString));
         headerBuilder.jwk(holderPrivateKey.toPublicJWK());
         // Add attestation if required
@@ -89,8 +90,9 @@ public class TestServiceUtils {
         return jwt.serialize();
     }
 
-    private static SignedJWT createKeyAttestation(AttackPotentialResistance attestationLevel, MLDSAKey publicJWK, String attestationIssuerDid) {
-        JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.ML_DSA_44)
+    private static SignedJWT createKeyAttestation(AttackPotentialResistance attestationLevel, JWSAlgorithm attestationAlg,
+                                                  JWK publicJWK, String attestationIssuerDid) {
+        JWSHeader header = new JWSHeader.Builder(attestationAlg)
                 .type(new JOSEObjectType("key-attestation+jwt"))
                 .keyID(attestationIssuerDid + "#key-1")
                 .customParam(SwissProfileVersions.PROFILE_VERSION_PARAM, SwissProfileVersions.ISSUANCE_PROFILE_VERSION)

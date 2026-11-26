@@ -34,7 +34,7 @@
       "proof_types_supported": {
         "jwt": {
           "proof_signing_alg_values_supported": [
-            "ML-DSA-44"
+            "ML-DSA-65-ES256"
           ]
         }
       },
@@ -133,7 +133,7 @@
       "proof_types_supported": {
         "jwt": {
           "proof_signing_alg_values_supported": [
-            "ML-DSA-44"
+            "ML-DSA-65-ES256"
           ]
         }
       },
@@ -190,7 +190,7 @@
       "proof_types_supported": {
         "jwt": {
           "proof_signing_alg_values_supported": [
-            "ML-DSA-44"
+            "ML-DSA-65-ES256"
           ]
         }
       },
@@ -261,7 +261,7 @@
       "proof_types_supported": {
         "jwt": {
           "proof_signing_alg_values_supported": [
-            "ML-DSA-44"
+            "ML-DSA-65-ES256"
           ],
           "key_attestations_required": {
             "key_storage": [
@@ -323,7 +323,7 @@
       "proof_types_supported": {
         "jwt": {
           "proof_signing_alg_values_supported": [
-            "ML-DSA-44"
+            "ML-DSA-65-ES256"
           ],
           "key_attestations_required": {}
         }
@@ -381,7 +381,7 @@
       "proof_types_supported": {
         "jwt": {
           "proof_signing_alg_values_supported": [
-            "ML-DSA-44"
+            "ML-DSA-65-ES256"
           ]
         }
       },

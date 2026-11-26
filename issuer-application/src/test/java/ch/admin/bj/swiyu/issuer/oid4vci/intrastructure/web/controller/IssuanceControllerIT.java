@@ -18,8 +18,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.KeyUse;
-import com.nimbusds.jose.jwk.MLDSAKey;
-import com.nimbusds.jose.jwk.gen.MLDSAKeyGenerator;
+import com.nimbusds.jose.jwk.CompositeMLDSAKey;
+import ch.admin.bj.swiyu.issuer.util.CompositeTestKeyGenerator;
 import com.nimbusds.jwt.SignedJWT;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,7 +68,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class IssuanceControllerIT {
     private static UUID offerId;
     private static StatusList testStatusList;
-    private static MLDSAKey jwk;
+    private static CompositeMLDSAKey jwk;
     private final UUID validPreAuthCode = UUID.randomUUID();
     private final UUID allValuesPreAuthCode = UUID.randomUUID();
     private final Instant validFrom = Instant.now();
@@ -139,7 +139,7 @@ class IssuanceControllerIT {
         saveStatusListLinkedOffer(allValuesPreAuthCodeOffer, testStatusList, 1);
         var unboundOffer = createUnboundCredentialOffer();
         saveStatusListLinkedOffer(unboundOffer, testStatusList, 2);
-        jwk = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44)
+        jwk = new CompositeTestKeyGenerator()
                 .keyUse(KeyUse.SIGNATURE)
                 .keyID("Test-Key")
                 .issueTime(new Date())

@@ -25,10 +25,10 @@ import com.github.dockerjava.zerodep.shaded.org.apache.hc.core5.net.URLEncodedUt
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.XWingDecrypter;
 import com.nimbusds.jose.crypto.XWingEncrypter;
-import com.nimbusds.jose.crypto.MLDSASigner;
+import com.nimbusds.jose.crypto.CompositeSigner;
 import com.nimbusds.jose.crypto.MLDSAVerifier;
 import com.nimbusds.jose.jwk.*;
-import com.nimbusds.jose.jwk.gen.MLDSAKeyGenerator;
+import ch.admin.bj.swiyu.issuer.util.CompositeTestKeyGenerator;
 import com.nimbusds.jose.jwk.gen.XWingKeyGenerator;
 import com.nimbusds.jwt.EncryptedJWT;
 import com.nimbusds.jwt.JWTClaimsSet;
@@ -293,7 +293,7 @@ class BlackboxIT {
 
         // Fetch the bearer token
 
-        var dpopKey = assertDoesNotThrow(() -> new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44)
+        var dpopKey = assertDoesNotThrow(() -> new CompositeTestKeyGenerator()
                 .keyID("HolderDPoPKey")
                 .keyUse(KeyUse.SIGNATURE)
                 .generate());
@@ -332,7 +332,7 @@ class BlackboxIT {
         // To create the holder binding proof we need a key pair
         var holderBindingKeys = IntStream.range(0, issuerMetadata.getIssuanceBatchSize())
                 .boxed()
-                .map(i -> assertDoesNotThrow(() -> new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44).keyID("HolderBindingKey#%s".formatted(
+                .map(i -> assertDoesNotThrow(() -> new CompositeTestKeyGenerator().keyID("HolderBindingKey#%s".formatted(
                                 i))
                         .keyUse(KeyUse.SIGNATURE)
                         .generate()))
@@ -448,7 +448,7 @@ class BlackboxIT {
         }
     }
 
-    private String createDpop(String nonceEndpoint, String httpMethod, String httpUri, String accessToken, MLDSAKey dpopKey) {
+    private String createDpop(String nonceEndpoint, String httpMethod, String httpUri, String accessToken, CompositeMLDSAKey dpopKey) {
         // Fetch a fresh nonce
         var nonceResponse = assertDoesNotThrow(() -> mvc.perform(post(nonceEndpoint))
                 .andExpect(status().isOk())
@@ -458,7 +458,7 @@ class BlackboxIT {
     }
 
     @NotNull
-    private SignedJWT createHolderBindingJwt(MLDSAKey holderBindingKey,
+    private SignedJWT createHolderBindingJwt(CompositeMLDSAKey holderBindingKey,
                                              String baseIssuerUri,
                                              IssuerMetadata issuerMetadata) {
         // We need a fresh nonce for the holder binding proofs
@@ -476,7 +476,7 @@ class BlackboxIT {
         // https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#appendix-F.1
         var holderBindingJwt = new SignedJWT(
                 new JWSHeader.Builder(
-                        JWSAlgorithm.ML_DSA_44)
+                        JWSAlgorithm.ML_DSA_65_ES256)
                         .type(new JOSEObjectType("openid4vci-proof+jwt"))
                         .jwk(holderBindingKey.toPublicJWK())
                         .build(),
@@ -486,7 +486,7 @@ class BlackboxIT {
                         .claim("nonce", nonce)
                         .build()
         );
-        assertDoesNotThrow(() -> holderBindingJwt.sign(new MLDSASigner(holderBindingKey)),
+        assertDoesNotThrow(() -> holderBindingJwt.sign(new CompositeSigner(holderBindingKey)),
                 "Singing the wallet holder binding proof with the wallet key");
         return holderBindingJwt;
     }

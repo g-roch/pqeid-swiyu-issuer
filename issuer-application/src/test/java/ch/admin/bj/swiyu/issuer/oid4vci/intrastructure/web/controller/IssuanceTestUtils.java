@@ -13,8 +13,8 @@ import com.google.gson.JsonParser;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.KeyUse;
-import com.nimbusds.jose.jwk.MLDSAKey;
-import com.nimbusds.jose.jwk.gen.MLDSAKeyGenerator;
+import com.nimbusds.jose.jwk.CompositeMLDSAKey;
+import ch.admin.bj.swiyu.issuer.util.CompositeTestKeyGenerator;
 import com.nimbusds.jwt.SignedJWT;
 import lombok.experimental.UtilityClass;
 import org.springframework.http.MediaType;
@@ -47,7 +47,7 @@ public class IssuanceTestUtils {
         );
     }
 
-    public static ResultActions requestCredentialWithDpop(MockMvc mock, String token, String credentialRequestString, IssuerMetadata issuerMetadata, MLDSAKey dpopKey) throws Exception {
+    public static ResultActions requestCredentialWithDpop(MockMvc mock, String token, String credentialRequestString, IssuerMetadata issuerMetadata, CompositeMLDSAKey dpopKey) throws Exception {
         return mock.perform(post("/oid4vci/api/credential")
                 .header("Authorization", String.format("BEARER %s", token))
                 .header("SWIYU-API-Version", "2")
@@ -98,12 +98,12 @@ public class IssuanceTestUtils {
      *   "jwk":{
      *     "kty": "AKP",
      *     "use": "sig",
-     *     "alg": "ML-DSA-44",
+     *     "alg": "ML-DSA-65-ES256",
      *     "pub": "nO4QQXFR..."
      *    }
      *  }
      */
-    public void testHolderBinding(String vc, MLDSAKey holderPrivateKey) throws ParseException {
+    public void testHolderBinding(String vc, CompositeMLDSAKey holderPrivateKey) throws ParseException {
         JsonObject claims = getVcClaims(vc);
         assertNotNull(claims.get("cnf"));
         JsonObject cnf = claims.get("cnf").getAsJsonObject();
@@ -122,14 +122,14 @@ public class IssuanceTestUtils {
         return JsonParser.parseString(jwt.getPayload().toString()).getAsJsonObject();
     }
 
-    public static String getCredentialRequestString(MockMvc mock, List<MLDSAKey> holderPrivateKeys, ApplicationProperties applicationProperties, String encryption, String credentialConfigurationId) throws Exception {
+    public static String getCredentialRequestString(MockMvc mock, List<CompositeMLDSAKey> holderPrivateKeys, ApplicationProperties applicationProperties, String encryption, String credentialConfigurationId) throws Exception {
 
         var nonceResponse = mock.perform(post("/oid4vci/api/nonce")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         JsonObject nonceResponseJson = JsonParser.parseString(nonceResponse).getAsJsonObject();
         String nonce = nonceResponseJson.get("c_nonce").getAsString();
 
         List<String> proofs = new ArrayList<>(holderPrivateKeys.size());
-        for (MLDSAKey holderPrivateKey : holderPrivateKeys) {
+        for (CompositeMLDSAKey holderPrivateKey : holderPrivateKeys) {
             String proof = TestServiceUtils.createHolderProof(holderPrivateKey, applicationProperties.getTemplateReplacement().get("external-url"),
                     nonce,
                     ProofType.JWT.getClaimTyp()
@@ -145,20 +145,20 @@ public class IssuanceTestUtils {
         }
     }
 
-    public static String getCredentialRequestString(MockMvc mock, List<MLDSAKey> holderPrivateKeys, ApplicationProperties applicationProperties, String credentialConfigurationId) throws Exception {
+    public static String getCredentialRequestString(MockMvc mock, List<CompositeMLDSAKey> holderPrivateKeys, ApplicationProperties applicationProperties, String credentialConfigurationId) throws Exception {
         return getCredentialRequestString(mock, holderPrivateKeys, applicationProperties, null, credentialConfigurationId);
     }
 
-    public static List<MLDSAKey> createHolderPrivateKeys(int numberOfKeys) throws JOSEException {
-        List<MLDSAKey> holderPrivateKeys = new ArrayList<>(numberOfKeys);
+    public static List<CompositeMLDSAKey> createHolderPrivateKeys(int numberOfKeys) throws JOSEException {
+        List<CompositeMLDSAKey> holderPrivateKeys = new ArrayList<>(numberOfKeys);
         for (int i = 0; i < numberOfKeys; i++) {
             holderPrivateKeys.add(createPrivateKey("Test-Key-" + i));
         }
         return holderPrivateKeys;
     }
 
-    public static MLDSAKey createPrivateKey(String keyName) throws JOSEException {
-        return new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44)
+    public static CompositeMLDSAKey createPrivateKey(String keyName) throws JOSEException {
+        return new CompositeTestKeyGenerator()
                 .keyUse(KeyUse.SIGNATURE)
                 .keyID(keyName)
                 .issueTime(new Date())
@@ -198,7 +198,7 @@ public class IssuanceTestUtils {
     }
 
 
-    public static String createDpop(MockMvc mockMvc, String nonceEndpoint, String httpMethod, String httpUri, String accessToken, MLDSAKey dpopKey) {
+    public static String createDpop(MockMvc mockMvc, String nonceEndpoint, String httpMethod, String httpUri, String accessToken, CompositeMLDSAKey dpopKey) {
         // Fetch a fresh nonce
         var nonceResponse = assertDoesNotThrow(() -> mockMvc.perform(post(nonceEndpoint))
                 .andExpect(status().isOk())

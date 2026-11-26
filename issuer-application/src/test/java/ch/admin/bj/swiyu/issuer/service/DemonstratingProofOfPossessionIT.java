@@ -10,8 +10,8 @@ import ch.admin.bj.swiyu.issuer.service.dpop.DemonstratingProofOfPossessionServi
 import ch.admin.bj.swiyu.issuer.util.DemonstratingProofOfPossessionTestUtil;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.KeyUse;
-import com.nimbusds.jose.jwk.MLDSAKey;
-import com.nimbusds.jose.jwk.gen.MLDSAKeyGenerator;
+import com.nimbusds.jose.jwk.CompositeMLDSAKey;
+import ch.admin.bj.swiyu.issuer.util.CompositeTestKeyGenerator;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,7 +54,7 @@ class DemonstratingProofOfPossessionIT {
     private CredentialOfferRepository credentialOfferRepository;
     private CredentialOffer testCredentialOffer;
     private CredentialManagement credentialManagement;
-    private MLDSAKey dpopKey;
+    private CompositeMLDSAKey dpopKey;
     private UUID accessToken;
     @Autowired
     private CredentialManagementRepository credentialManagementRepository;
@@ -106,7 +106,7 @@ class DemonstratingProofOfPossessionIT {
         );
         credentialManagementRepository.save(mgmt);
 
-        dpopKey = assertDoesNotThrow(() -> new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44).keyID("test-key-1").keyUse(KeyUse.SIGNATURE).generate());
+        dpopKey = assertDoesNotThrow(() -> new CompositeTestKeyGenerator().keyID("test-key-1").keyUse(KeyUse.SIGNATURE).generate());
     }
 
     @Test

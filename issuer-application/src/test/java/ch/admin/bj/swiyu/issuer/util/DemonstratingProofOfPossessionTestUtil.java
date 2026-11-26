@@ -2,10 +2,8 @@ package ch.admin.bj.swiyu.issuer.util;
 
 import ch.admin.bj.swiyu.issuer.common.profile.SwissProfileVersions;
 import com.nimbusds.jose.JOSEObjectType;
-import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MLDSASigner;
-import com.nimbusds.jose.jwk.MLDSAKey;
+import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.apache.commons.lang3.StringUtils;
@@ -21,10 +19,10 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 public class DemonstratingProofOfPossessionTestUtil {
     private static final MessageDigest sha256 = assertDoesNotThrow(() -> MessageDigest.getInstance("SHA-256"));
 
-    // DPoP JWTs are validated by swiyu-dpop-util's DpopJwtValidator.validateAlgorithm()
-    // against DpopConstants.SUPPORTED_ALGORITHMS, which is ML-DSA-44 only (no ES256
-    // fallback) - see swiyu-generic-java-lib.
-    public static String createDPoPJWT(String httpMethod, String httpUri, String accessToken, MLDSAKey dpopKey, String dpopNonce) {
+    // DPoP JWTs are validated by swiyu-dpop-util's DpopJwtValidator against
+    // DpopConstants.SUPPORTED_ALGORITHMS (the composite ML-DSA-65-ES256 only); the header
+    // alg and the signer follow the key type.
+    public static String createDPoPJWT(String httpMethod, String httpUri, String accessToken, JWK dpopKey, String dpopNonce) {
         var claimSetBuilder = new JWTClaimsSet.Builder()
                 .jwtID(UUID.randomUUID().toString())
                 .issueTime(new Date())
@@ -34,13 +32,13 @@ public class DemonstratingProofOfPossessionTestUtil {
         if (StringUtils.isNotEmpty(accessToken)) {
             claimSetBuilder.claim("ath", createSha256Hash(accessToken));
         }
-        var signedJwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_44)
+        var signedJwt = new SignedJWT(new JWSHeader.Builder(TestJwsSigners.algorithm(dpopKey))
                 .jwk(dpopKey.toPublicJWK())
                 .type(new JOSEObjectType("dpop+jwt"))
                 .customParam(SwissProfileVersions.PROFILE_VERSION_PARAM, SwissProfileVersions.ISSUANCE_PROFILE_VERSION)
                 .build(),
                 claimSetBuilder.build());
-        assertDoesNotThrow(() -> signedJwt.sign(new MLDSASigner(dpopKey)));
+        assertDoesNotThrow(() -> signedJwt.sign(TestJwsSigners.signer(dpopKey)));
         return signedJwt.serialize();
     }
 

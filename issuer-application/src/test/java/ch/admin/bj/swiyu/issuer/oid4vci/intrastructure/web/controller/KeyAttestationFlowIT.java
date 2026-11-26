@@ -17,8 +17,8 @@ import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.KeyUse;
-import com.nimbusds.jose.jwk.MLDSAKey;
-import com.nimbusds.jose.jwk.gen.MLDSAKeyGenerator;
+import com.nimbusds.jose.jwk.CompositeMLDSAKey;
+import ch.admin.bj.swiyu.issuer.util.CompositeTestKeyGenerator;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,11 +58,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgreSQLContainerInitializer.class)
 class KeyAttestationFlowIT {
-    private static MLDSAKey jwk;
+    private static CompositeMLDSAKey jwk;
     // PQEID: dedicated key for DPoP proof-of-possession specifically, separate from the
     // attestation/holder-proof key (jwk) - the checkDpopKeyAttestation_* tests below need
     // the DPoP registration key and the key attestation subject key to differ.
-    private static MLDSAKey dpopKey;
+    private static CompositeMLDSAKey dpopKey;
     private final UUID testOfferNoAttestationId = UUID.randomUUID();
     private final UUID testOfferAnyAttestationId = UUID.randomUUID();
     private final UUID testOfferHighAttestationId = UUID.randomUUID();
@@ -93,8 +93,8 @@ class KeyAttestationFlowIT {
         createCredentialOffer(createTestOffer(testOfferNoAttestationId, CredentialOfferStatusType.OFFERED, "university_example_sd_jwt", Instant.now(), Instant.now().plus(30, ChronoUnit.DAYS)));
         createCredentialOffer(createTestOffer(testOfferAnyAttestationId, CredentialOfferStatusType.OFFERED, "university_example_any_key_attestation_required_sd_jwt", Instant.now(), Instant.now().plus(30, ChronoUnit.DAYS)));
         createCredentialOffer(createTestOffer(testOfferHighAttestationId, CredentialOfferStatusType.OFFERED, "university_example_high_key_attestation_required_sd_jwt", Instant.now(), Instant.now().plus(30, ChronoUnit.DAYS)));
-        jwk = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44).keyUse(KeyUse.SIGNATURE).keyID("Test-Key").issueTime(new Date()).generate();
-        dpopKey = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44).keyUse(KeyUse.SIGNATURE).keyID("Test-DPoP-Key").issueTime(new Date()).generate();
+        jwk = new CompositeTestKeyGenerator().keyUse(KeyUse.SIGNATURE).keyID("Test-Key").issueTime(new Date()).generate();
+        dpopKey = new CompositeTestKeyGenerator().keyUse(KeyUse.SIGNATURE).keyID("Test-DPoP-Key").issueTime(new Date()).generate();
     }
 
     @AfterEach
@@ -199,7 +199,7 @@ class KeyAttestationFlowIT {
     @Test
     void testInvalidAttestationSignature_thenFail() throws Exception {
         var fetchData = prepareAttested(mock, testOfferHighAttestationId, AttackPotentialResistance.ISO_18045_ENHANCED_BASIC);
-        mockDidResolve(new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44).keyUse(KeyUse.SIGNATURE).keyID("Test-Key").issueTime(new Date()).generate().toPublicJWK());
+        mockDidResolve(new CompositeTestKeyGenerator().keyUse(KeyUse.SIGNATURE).keyID("Test-Key").issueTime(new Date()).generate().toPublicJWK());
         var response = TestInfrastructureUtils.requestFailingCredential(mock, fetchData.token(), fetchData.credentialRequestString());
         Assertions.assertThat(response.get("error").getAsString()).hasToString(CredentialRequestErrorDto.UNKNOWN_CREDENTIAL_IDENTIFIER.getErrorCode());
     }
@@ -219,7 +219,7 @@ class KeyAttestationFlowIT {
         when(applicationProperties.isDpopEnforce()).thenReturn(true);
         mockDidResolve(jwk.toPublicJWK());
 
-        var unattestedKey = assertDoesNotThrow(() -> new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44)
+        var unattestedKey = assertDoesNotThrow(() -> new CompositeTestKeyGenerator()
                 .keyID("Different-Key")
                 .keyUse(KeyUse.SIGNATURE)
                 .generate());
@@ -235,7 +235,7 @@ class KeyAttestationFlowIT {
         when(applicationProperties.isDpopEnforce()).thenReturn(true);
         mockDidResolve(jwk.toPublicJWK());
 
-        var unattestedKey = assertDoesNotThrow(() -> new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44)
+        var unattestedKey = assertDoesNotThrow(() -> new CompositeTestKeyGenerator()
                 .keyID("Different-Key")
                 .keyUse(KeyUse.SIGNATURE)
                 .generate());

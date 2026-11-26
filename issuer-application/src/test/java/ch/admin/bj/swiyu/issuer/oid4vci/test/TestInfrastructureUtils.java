@@ -15,12 +15,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.nimbusds.jose.*;
-import com.nimbusds.jose.crypto.MLDSASigner;
 import com.nimbusds.jose.crypto.MLDSAVerifier;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.KeyUse;
-import com.nimbusds.jose.jwk.MLDSAKey;
-import com.nimbusds.jose.jwk.gen.MLDSAKeyGenerator;
+import com.nimbusds.jose.jwk.AKPJWK;
+import ch.admin.bj.swiyu.issuer.util.CompositeTestKeyGenerator;
+import ch.admin.bj.swiyu.issuer.util.TestJwsSigners;
+import com.nimbusds.jose.jwk.CompositeMLDSAKey;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import jakarta.annotation.Nullable;
@@ -97,7 +98,7 @@ public class TestInfrastructureUtils {
             claimSetBuilder.claim("ath", Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(accessToken.getBytes(StandardCharsets.UTF_8))));
         }
 
-        JWSHeader.Builder headerBuilder = new JWSHeader.Builder(JWSAlgorithm.ML_DSA_44)
+        JWSHeader.Builder headerBuilder = new JWSHeader.Builder(TestJwsSigners.algorithm(dpopKey))
                 .jwk(dpopKey.toPublicJWK())
                 .type(new JOSEObjectType("dpop+jwt"))
                 .customParam(SwissProfileVersions.PROFILE_VERSION_PARAM, SwissProfileVersions.ISSUANCE_PROFILE_VERSION);
@@ -108,7 +109,7 @@ public class TestInfrastructureUtils {
         var signedJwt = new SignedJWT(
                 headerBuilder.build(),
                 claimSetBuilder.build());
-        signedJwt.sign(new MLDSASigner(dpopKey.toMLDSAKey()));
+        signedJwt.sign(TestJwsSigners.signer(dpopKey));
         return signedJwt.serialize();
     }
 
@@ -222,7 +223,7 @@ public class TestInfrastructureUtils {
 
     public static CredentialFetchData prepareAttestedVC(MockMvc mock, UUID preAuthCode,
                                                         AttackPotentialResistance resistance, String attestationIssuerDid,
-                                                        MLDSAKey jwk, String issuerId, String nonce, String credentialConfigId) throws Exception {
+                                                        AKPJWK jwk, String issuerId, String nonce, String credentialConfigId) throws Exception {
         var tokenResponse = TestInfrastructureUtils.fetchOAuthToken(mock, preAuthCode.toString());
         var token = tokenResponse.get("access_token");
         Assertions.assertThat(token).isNotNull();
@@ -242,8 +243,8 @@ public class TestInfrastructureUtils {
         return new CredentialOfferMetadataDto(true, null, null);
     }
 
-    public static MLDSAKey createHolderKey(String keyId) throws JOSEException {
-        return new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44)
+    public static CompositeMLDSAKey createHolderKey(String keyId) throws JOSEException {
+        return new CompositeTestKeyGenerator()
                 .keyUse(KeyUse.SIGNATURE)
                 .keyID(keyId)
                 .issueTime(new Date())

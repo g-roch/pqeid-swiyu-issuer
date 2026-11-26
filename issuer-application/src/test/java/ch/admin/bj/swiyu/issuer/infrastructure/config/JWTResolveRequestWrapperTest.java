@@ -13,6 +13,7 @@ import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.MLDSAKey;
 import com.nimbusds.jose.jwk.gen.MLDSAKeyGenerator;
+import ch.admin.bj.swiyu.issuer.util.CompositeTestKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.BeforeAll;
@@ -22,7 +23,6 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPairGenerator;
 import java.security.Security;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -63,21 +63,21 @@ class JWTResolveRequestWrapperTest {
 
     @Test
     void mldsa44Request_underContractPolicy_isRejected() throws Exception {
-        // Arrange
+        // Arrange: an earlier pure ML-DSA-44 key, under the default (contract) policy
         MLDSAKey key = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44).keyID("mgmt-key").generate();
         var request = signedRequest(key, new MLDSASigner(key));
 
         // Act / Assert
         assertThrows(BadRequestException.class, () -> JWTResolveRequestWrapper.createAndValidate(
-                request, new JWKSet(key.toPublicJWK()), Set.of(JWSAlgorithm.ML_DSA_65_ES256)));
+                request, new JWKSet(key.toPublicJWK()), SignatureVerifiers.MIGRATION_DEFAULT));
     }
 
     @Test
     void requestSignedWithUnknownKey_isRejected() throws Exception {
         // Arrange: signed by A, only B is allowed (same kid, so the check is the signature)
-        MLDSAKey a = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44).keyID("mgmt-key").generate();
-        MLDSAKey b = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44).keyID("mgmt-key").generate();
-        var request = signedRequest(a, new MLDSASigner(a));
+        CompositeMLDSAKey a = new CompositeTestKeyGenerator().keyID("mgmt-key").generate();
+        CompositeMLDSAKey b = new CompositeTestKeyGenerator().keyID("mgmt-key").generate();
+        var request = signedRequest(a, new CompositeSigner(a));
 
         // Act / Assert
         assertThrows(BadRequestException.class, () -> JWTResolveRequestWrapper.createAndValidate(

@@ -7,10 +7,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MLDSASigner;
+import com.nimbusds.jose.crypto.CompositeSigner;
 import com.nimbusds.jose.jwk.JWKSet;
-import com.nimbusds.jose.jwk.MLDSAKey;
-import com.nimbusds.jose.jwk.gen.MLDSAKeyGenerator;
+import com.nimbusds.jose.jwk.CompositeMLDSAKey;
+import ch.admin.bj.swiyu.issuer.util.CompositeTestKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.Assertions;
@@ -28,18 +28,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 // DataIntegrityService.verifyDataIntegrityJWT() delegates to swiyu-jwt-util's
-// JwtUtil.verifyJwt(), whose VERIFIER_FACTORIES map only has an entry for KeyType.AKP
-// (ML-DSA) - so these test JWTs must be signed with ML-DSA-44.
+// JwtUtil.verifyJwt() with the issuer policy (the composite ML-DSA-65-ES256 only),
+// so these test JWTs are signed with a composite key.
 class DataIntegrityServiceTest {
 
-    private static MLDSAKey mldsaKey = null;
+    private static CompositeMLDSAKey mldsaKey = null;
     private DataIntegrityService dataIntegrityService;
     private ApplicationProperties applicationProperties;
     private ObjectMapper objectMapper;
 
     @BeforeAll
     static void init() throws JOSEException {
-        mldsaKey = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44).keyID("123").generate();
+        mldsaKey = new CompositeTestKeyGenerator().keyID("123").generate();
     }
 
     @BeforeEach
@@ -102,9 +102,9 @@ class DataIntegrityServiceTest {
         return wrapped;
     }
 
-    private Map<String, Object> wrapTestDataSigned(Map<String, Object> data, MLDSAKey key) throws ParseException, JOSEException {
-        var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_44).keyID(key.getKeyID()).build(), JWTClaimsSet.parse(data));
-        jwt.sign(new MLDSASigner(key));
+    private Map<String, Object> wrapTestDataSigned(Map<String, Object> data, CompositeMLDSAKey key) throws ParseException, JOSEException {
+        var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65_ES256).keyID(key.getKeyID()).build(), JWTClaimsSet.parse(data));
+        jwt.sign(new CompositeSigner(key));
         Map<String, Object> wrapped = new HashMap<>();
         wrapped.put("data", jwt.serialize());
         return wrapped;

@@ -55,7 +55,7 @@ public class ApplicationProperties {
      // PQEID: JWS algorithms accepted for signatures verified against DID keys (key attestations,
     // data integrity). Holder proofs use the per-credential proof_signing_alg_values_supported instead.
     @NotEmpty
-    private List<String> acceptedSignatureAlgorithms = List.of("ML-DSA-44", "ML-DSA-65-ES256");
+    private List<String> acceptedSignatureAlgorithms = List.of("ML-DSA-65-ES256");
 
     /** The policy as nimbus algorithms (not a JavaBean getter, so Spring doesn't try to bind it). */
     public Set<JWSAlgorithm> acceptedSignatureJwsAlgorithms() {

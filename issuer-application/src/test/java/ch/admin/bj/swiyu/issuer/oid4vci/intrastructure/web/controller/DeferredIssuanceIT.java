@@ -25,9 +25,9 @@ import com.nimbusds.jose.crypto.XWingDecrypter;
 import com.nimbusds.jose.crypto.XWingEncrypter;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
-import com.nimbusds.jose.jwk.MLDSAKey;
+import com.nimbusds.jose.jwk.CompositeMLDSAKey;
 import com.nimbusds.jose.jwk.XWingKey;
-import com.nimbusds.jose.jwk.gen.MLDSAKeyGenerator;
+import ch.admin.bj.swiyu.issuer.util.CompositeTestKeyGenerator;
 import com.nimbusds.jose.jwk.gen.XWingKeyGenerator;
 import com.nimbusds.jwt.EncryptedJWT;
 import com.nimbusds.jwt.JWTClaimsSet;
@@ -82,7 +82,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DeferredIssuanceIT {
 
     private final UUID validPreAuthCode = UUID.randomUUID();
-    private List<MLDSAKey> holderKeys;
+    private List<CompositeMLDSAKey> holderKeys;
     @Autowired
     private MockMvc mock;
     @Autowired
@@ -141,7 +141,7 @@ class DeferredIssuanceIT {
 
         offerManagementId = saveStatusListLinkedOffer(offer, statusList, 0).getId();
         holderKeys = IntStream.range(0, issuerMetadata.getIssuanceBatchSize()).boxed()
-                .map(i -> assertDoesNotThrow(() -> new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44)
+                .map(i -> assertDoesNotThrow(() -> new CompositeTestKeyGenerator()
                         .keyUse(KeyUse.SIGNATURE)
                         .keyID("Test-Key-" + i)
                         .issueTime(new Date())
@@ -308,7 +308,7 @@ class DeferredIssuanceIT {
         doReturn(null).when(issuerMetadata).getBatchCredentialIssuance();
         doReturn(false).when(issuerMetadata).isBatchIssuanceAllowed();
 
-        holderKeys = List.of(new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44)
+        holderKeys = List.of(new CompositeTestKeyGenerator()
                 .keyUse(KeyUse.SIGNATURE)
                 .keyID("Test-Key")
                 .issueTime(new Date())

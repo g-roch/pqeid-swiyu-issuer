@@ -30,10 +30,10 @@ import org.springframework.http.server.ServletServerHttpRequest;
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MLDSASigner;
+import com.nimbusds.jose.crypto.CompositeSigner;
 import com.nimbusds.jose.jwk.KeyUse;
-import com.nimbusds.jose.jwk.MLDSAKey;
-import com.nimbusds.jose.jwk.gen.MLDSAKeyGenerator;
+import com.nimbusds.jose.jwk.CompositeMLDSAKey;
+import ch.admin.bj.swiyu.issuer.util.CompositeTestKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 
@@ -65,7 +65,7 @@ class DemonstratingProofOfPossessionServiceTest {
     private OAuthService oAuthService;
     private CredentialOfferRepository credentialOfferRepository;
     private CredentialManagementRepository credentialManagementRepository;
-    private MLDSAKey dpopKey;
+    private CompositeMLDSAKey dpopKey;
     private IssuerSecret nonceSecret;
     private MetadataService metadataService;
 
@@ -91,7 +91,7 @@ class DemonstratingProofOfPossessionServiceTest {
                 keyAttestationService
 
         );
-        dpopKey = assertDoesNotThrow(() -> new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44)
+        dpopKey = assertDoesNotThrow(() -> new CompositeTestKeyGenerator()
                 .keyID("HolderDPoPKey")
                 .keyUse(KeyUse.SIGNATURE)
                 .generate());
@@ -319,7 +319,7 @@ class DemonstratingProofOfPossessionServiceTest {
 
     @Test
     void validateDPoPKeyAttestation_whenNoKeyAttestation_throwsDemonstratingProofOfPossessionException() {
-        var headerBuilder = new JWSHeader.Builder(JWSAlgorithm.ML_DSA_44);
+        var headerBuilder = new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65_ES256);
         var emptyBody = new JWTClaimsSet.Builder().build();
         // Test with completely missing header
         var emptyJWT = new SignedJWT(headerBuilder.build(), emptyBody);
@@ -333,11 +333,11 @@ class DemonstratingProofOfPossessionServiceTest {
             () -> demonstratingProofOfPossessionService.validateDPoPKeyAttestation(nullAttestationJWT));
     }
 
-    private SignedJWT createDpopJwt(String httpMethod, String httpUri, String accessToken, MLDSAKey dpopKey) {
+    private SignedJWT createDpopJwt(String httpMethod, String httpUri, String accessToken, CompositeMLDSAKey dpopKey) {
         return createDpopJwt(httpMethod, httpUri, accessToken, dpopKey, true);
     }
 
-    private SignedJWT createDpopJwt(String httpMethod, String httpUri, String accessToken, MLDSAKey dpopKey, boolean includeProfileVersion) {
+    private SignedJWT createDpopJwt(String httpMethod, String httpUri, String accessToken, CompositeMLDSAKey dpopKey, boolean includeProfileVersion) {
         // Fetch a fresh nonce
         var httpHeader = new HttpHeaders();
         demonstratingProofOfPossessionService.addDpopNonce(httpHeader);
@@ -354,7 +354,7 @@ class DemonstratingProofOfPossessionServiceTest {
             claimSetBuilder.claim("ath", Base64.getUrlEncoder().encodeToString(assertDoesNotThrow(() -> MessageDigest.getInstance("SHA-256")).digest(accessToken.getBytes(StandardCharsets.UTF_8))));
         }
 
-        var headerBuilder = new JWSHeader.Builder(JWSAlgorithm.ML_DSA_44)
+        var headerBuilder = new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65_ES256)
                 .jwk(dpopKey.toPublicJWK())
                 .type(new JOSEObjectType("dpop+jwt"));
         if (includeProfileVersion) {
@@ -364,8 +364,8 @@ class DemonstratingProofOfPossessionServiceTest {
     }
 
 
-    private String signAndSerialize(SignedJWT signedJwt, MLDSAKey dpopKey) {
-        assertDoesNotThrow(() -> signedJwt.sign(new MLDSASigner(dpopKey)));
+    private String signAndSerialize(SignedJWT signedJwt, CompositeMLDSAKey dpopKey) {
+        assertDoesNotThrow(() -> signedJwt.sign(new CompositeSigner(dpopKey)));
         return signedJwt.serialize();
     }
 

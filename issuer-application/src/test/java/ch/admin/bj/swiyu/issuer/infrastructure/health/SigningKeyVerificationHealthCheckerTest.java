@@ -7,7 +7,9 @@ import ch.admin.bj.swiyu.issuer.service.JwsSignatureFacade;
 import ch.admin.bj.swiyu.jwssignatureservice.factory.strategy.KeyStrategyException;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
+import ch.admin.bj.swiyu.issuer.util.CompositeTestKeyGenerator;
 import com.nimbusds.jose.JWSSigner;
+import com.nimbusds.jose.crypto.CompositeSigner;
 import com.nimbusds.jose.crypto.MLDSASigner;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.gen.MLDSAKeyGenerator;
@@ -52,15 +54,12 @@ class SigningKeyVerificationHealthCheckerTest {
         when(applicationProperties.acceptedSignatureJwsAlgorithms())
                 .thenReturn(ch.admin.bj.swiyu.jwtutil.SignatureVerifiers.MIGRATION_DEFAULT);
 
-        // Provide a mock JWK for DID resolution (public ML-DSA key). This mocks KeyResolver
-        // directly (a Java JWK in, JWK out interface) rather than going through a real
-        // did_sidekicks Rust Jwk struct, so it does not hit the known EC-only DID-resolution
-        // blocker (see AbstractSigningKeyVerificationHealthChecker.verifySignature()).
-        var mldsaKey = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44).keyID("test-key").generate();
-        when(keyResolver.resolveKey("did:example:123#key-1")).thenReturn(JWK.parse(mldsaKey.toPublicJWK().toJSONString()));
+        // Mock DID resolution (KeyResolver, JWK in and out) with the public half of a composite
+        // ML-DSA-65-ES256 signing key, and a signer for its private half.
+        var compositeKey = new CompositeTestKeyGenerator().keyID("test-key").generate();
+        when(keyResolver.resolveKey("did:example:123#key-1")).thenReturn(JWK.parse(compositeKey.toPublicJWK().toJSONString()));
 
-        // Provide a signer that can sign ML-DSA-44
-        JWSSigner signer = new MLDSASigner(mldsaKey);
+        JWSSigner signer = new CompositeSigner(compositeKey);
         when(jwsSignatureFacade.createSigner(any(), any(), any())).thenReturn(signer);
     }
 
@@ -89,29 +88,11 @@ class SigningKeyVerificationHealthCheckerTest {
     }
 
     @Test
-    void performCheck_compositeKey_setsUpStatus() throws Exception {
-        // Arrange
-        java.security.Security.addProvider(com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton.getInstance());
-        var kp = java.security.KeyPairGenerator.getInstance("MLDSA65-ECDSA-P256-SHA512", "BC").generateKeyPair();
-        var key = com.nimbusds.jose.jwk.CompositeMLDSAKey.fromJCA(kp.getPublic(), kp.getPrivate());
-        when(keyResolver.resolveKey("did:example:123#key-1")).thenReturn(key.toPublicJWK());
-        when(jwsSignatureFacade.createSigner(any(), any(), any()))
-                .thenReturn(new com.nimbusds.jose.crypto.CompositeSigner(key));
-        var checker = new TestChecker(keyResolver, jwsSignatureFacade, properties, applicationProperties);
-
-        // Act
-        Health.Builder builder = Health.up();
-        checker.performCheck(builder);
-
-        // Assert
-        assertEquals(Status.UP, builder.build().getStatus());
-    }
-
-    @Test
-    void performCheck_keyOutsidePolicy_setsDownStatus() {
-        // Arrange: the setup's ML-DSA-44 key, but a composite-only (contract) policy
-        when(applicationProperties.acceptedSignatureJwsAlgorithms())
-                .thenReturn(java.util.Set.of(JWSAlgorithm.ML_DSA_65_ES256));
+    void performCheck_earlierMldsa44Key_setsDownStatus() throws Exception {
+        // Arrange: an earlier pure ML-DSA-44 signing key, under the default (contract) policy
+        var mldsaKey = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44).keyID("test-key").generate();
+        when(keyResolver.resolveKey("did:example:123#key-1")).thenReturn(mldsaKey.toPublicJWK());
+        when(jwsSignatureFacade.createSigner(any(), any(), any())).thenReturn(new MLDSASigner(mldsaKey));
         var checker = new TestChecker(keyResolver, jwsSignatureFacade, properties, applicationProperties);
 
         // Act

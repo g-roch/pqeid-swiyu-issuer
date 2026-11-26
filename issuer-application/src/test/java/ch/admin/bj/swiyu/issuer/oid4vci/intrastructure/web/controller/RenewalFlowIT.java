@@ -20,8 +20,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.KeyUse;
-import com.nimbusds.jose.jwk.MLDSAKey;
-import com.nimbusds.jose.jwk.gen.MLDSAKeyGenerator;
+import com.nimbusds.jose.jwk.CompositeMLDSAKey;
+import ch.admin.bj.swiyu.issuer.util.CompositeTestKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.BeforeAll;
@@ -102,7 +102,7 @@ class RenewalFlowIT {
     private String payload;
     private Map<String, Object> payloadMap;
     private OAuthTokenDto oauthTokenResponse;
-    private MLDSAKey dpopKey;
+    private CompositeMLDSAKey dpopKey;
     private String managementId;
 
     @BeforeAll
@@ -379,7 +379,7 @@ class RenewalFlowIT {
         var preAuthCode = IssuanceTestUtils
                 .getPreAuthCodeFromDeeplink(managementJsonObject.get("offer_deeplink").getAsString());
 
-        dpopKey = assertDoesNotThrow(() -> new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_44)
+        dpopKey = assertDoesNotThrow(() -> new CompositeTestKeyGenerator()
                 .keyID("HolderDPoPKey")
                 .keyUse(KeyUse.SIGNATURE)
                 .generate());
@@ -398,7 +398,7 @@ class RenewalFlowIT {
         return managementJsonObject;
     }
 
-    private OAuthTokenDto requestTokenWithDpop(String preAuthCode, MLDSAKey dpopKey) throws Exception {
+    private OAuthTokenDto requestTokenWithDpop(String preAuthCode, CompositeMLDSAKey dpopKey) throws Exception {
         MvcResult tokenResult = mockMvc.perform(post("/oid4vci/api/token")
                         .header("DPoP", createDpop(
                                 mockMvc,
@@ -416,7 +416,7 @@ class RenewalFlowIT {
         return objectMapper.readValue(tokenResult.getResponse().getContentAsString(), OAuthTokenDto.class);
     }
 
-    private OAuthTokenDto refreshTokenWithDpop(String refreshToken, MLDSAKey dpopKey) throws Exception {
+    private OAuthTokenDto refreshTokenWithDpop(String refreshToken, CompositeMLDSAKey dpopKey) throws Exception {
         MvcResult tokenResult = mockMvc.perform(post("/oid4vci/api/token")
                         .header("DPoP", createDpop(
                                 mockMvc,

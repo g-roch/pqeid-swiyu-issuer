@@ -17,7 +17,7 @@ import com.google.gson.JsonParser;
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.XWingDecrypter;
 import com.nimbusds.jose.crypto.XWingEncrypter;
-import com.nimbusds.jose.jwk.MLDSAKey;
+import com.nimbusds.jose.jwk.CompositeMLDSAKey;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.XWingKey;
@@ -62,7 +62,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class IssuanceIT {
 
     private StatusList testStatusList;
-    private List<MLDSAKey> holderKeys;
+    private List<CompositeMLDSAKey> holderKeys;
     @Autowired
     private MockMvc mock;
     @Autowired
@@ -370,7 +370,7 @@ class IssuanceIT {
     @ValueSource(ints = {1, 3, 10})
     void testSdJwtOffer_withMultipleProof_thenSuccess(int numberOfProofs) throws Exception {
 
-        List<MLDSAKey> holderPrivateKeys = createHolderPrivateKeys(numberOfProofs);
+        List<CompositeMLDSAKey> holderPrivateKeys = createHolderPrivateKeys(numberOfProofs);
 
         var offerRequest = CreateCredentialOfferRequestDto.builder()
                 .metadataCredentialSupportedId(List.of("university_example_sd_jwt"))
@@ -434,7 +434,7 @@ class IssuanceIT {
     @ValueSource(ints = {0, 11})
     void testSdJwtOffer_invalidBatchSizes_thenBadRequest(int numberOfProofs) throws Exception {
 
-        List<MLDSAKey> holderPrivateKeys = createHolderPrivateKeys(numberOfProofs);
+        List<CompositeMLDSAKey> holderPrivateKeys = createHolderPrivateKeys(numberOfProofs);
 
         var offerRequest = CreateCredentialOfferRequestDto.builder()
                 .metadataCredentialSupportedId(List.of("university_example_sd_jwt"))
@@ -460,7 +460,7 @@ class IssuanceIT {
 
         var numberOfProofs = 2;
 
-        List<MLDSAKey> holderPrivateKeys = createHolderPrivateKeys(numberOfProofs);
+        List<CompositeMLDSAKey> holderPrivateKeys = createHolderPrivateKeys(numberOfProofs);
 
         var offerRequest = CreateCredentialOfferRequestDto.builder()
                 .metadataCredentialSupportedId(List.of("university_example_sd_jwt"))
@@ -487,7 +487,7 @@ class IssuanceIT {
 
         var numberOfProofs = 1;
 
-        List<MLDSAKey> holderPrivateKeys = createHolderPrivateKeys(numberOfProofs);
+        List<CompositeMLDSAKey> holderPrivateKeys = createHolderPrivateKeys(numberOfProofs);
 
         var offerRequest = CreateCredentialOfferRequestDto.builder()
                 .metadataCredentialSupportedId(List.of("university_example_sd_jwt"))
@@ -517,7 +517,7 @@ class IssuanceIT {
         doReturn(new BatchCredentialIssuance(10)).when(issuerMetadata).getBatchCredentialIssuance();
         doReturn(true).when(issuerMetadata).isBatchIssuanceAllowed();
 
-        List<MLDSAKey> holderPrivateKeys = createHolderPrivateKeys(numberOfProofs);
+        List<CompositeMLDSAKey> holderPrivateKeys = createHolderPrivateKeys(numberOfProofs);
 
         var offerRequest = CreateCredentialOfferRequestDto.builder()
                 .metadataCredentialSupportedId(List.of("university_example_sd_jwt"))
