@@ -118,8 +118,6 @@ public class CredentialConfiguration {
     @JsonProperty("credential_metadata")
     private CredentialConfigurationMetadata credentialMetadata;
 
-    // TODO-PQEID: new since the CBOM review, no CBOM reference. Carries a DID-signed trust
-    // statement JWT (see service/trustregistry/TrustStatementInjectionService/Validator).
     /**
      * Protected Issuance Authorization Trust Statement (piaTS) JWT as defined by Trust Protocol 2.0.
      * Injected at runtime for credential configurations that require key attestation (Protected VCs).
